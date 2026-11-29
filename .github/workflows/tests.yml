@@ -40,7 +40,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         with:
           # Both the package and its extensions; the default already covers these, but the
-          # extensions carry real logic (the NFFT boolean mapping, the Polyester guard) and
+          # extensions carry real logic (the Polyester guard and quiesce hook) and
           # dropping them from coverage silently would be easy to miss.
           directories: src,ext
       - uses: codecov/codecov-action@v5
@@ -51,8 +51,7 @@ jobs:
           fail_ci_if_error: true
 
   # At `capacity() == 1` "restricted" and "unrestricted" are the same count, which takes a
-  # different code path in every all-or-nothing pool (the NFFT on/off mapping must still
-  # round-trip). The main matrix runs at 4 threads, so this case needs a job of its own.
+  # different code path in every all-or-nothing pool (a guard must not be entered). The main matrix runs at 4 threads, so this case needs a job of its own.
   single-thread:
     name: Single-threaded session
     runs-on: ubuntu-latest

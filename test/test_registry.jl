@@ -431,7 +431,7 @@ end
     # The applied budget is written to every counted pool unconditionally, so a scope whose
     # budget works out to capacity() sets the pools *up* to it, past a lower value the
     # caller configured by hand. That is what lets `with_threads_enabled` turn a default-off
-    # library (NFFT) on; the hand-set value is restored on exit.
+    # library on; the hand-set value is restored on exit.
     if NT.capacity() > 1
         Probe.VALUE[] = 1
         NT.with_threads_enabled() do

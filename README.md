@@ -7,7 +7,7 @@
 [![version](https://juliahub.com/docs/General/NestedThreading/stable/version.svg)](https://juliahub.com/ui/Packages/General/NestedThreading)
 [![Aqua QA](https://juliatesting.github.io/Aqua.jl/dev/assets/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-BLAS, FFTW, Polyester, NFFT and similar libraries each choose their own thread count. Called
+BLAS, FFTW, Polyester and similar libraries each choose their own thread count. Called
 from inside a `Threads.@threads` loop that already uses every thread, each worker starts its
 own inner threads, and the machine runs far more threads than it has cores. NestedThreading
 limits the inner libraries for the duration of the outer loop, the way Python's
@@ -153,7 +153,7 @@ it restricts.
 
 ## Supported libraries
 
-BLAS (always), MKL, FFTW, NFFT, Polyester (with LoopVectorization and Octavian) and Strided,
+BLAS (always), MKL, FFTW, Polyester (with LoopVectorization and Octavian) and Strided,
 each registered when its package is loaded. Other libraries can be added with
 `NestedThreading.register_pool!`.
 

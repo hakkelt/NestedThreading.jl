@@ -40,7 +40,7 @@ spawned from while the scope was open.
 
 ## All-or-nothing libraries
 
-A library with only a guard (Polyester), or a boolean switch (NFFT), is off whenever the
+A library with only a guard (Polyester), or a boolean switch registered as a count, is off whenever the
 applied limit is below [`NestedThreading.capacity`](@ref). A guard is entered or not when the
 scope opens, from the limit at that moment; see [Design](@ref).
 
@@ -74,7 +74,7 @@ about 0.1 s.
 
 With `capacity() == 8`:
 
-| loop | budget | BLAS/FFTW inside | Polyester/NFFT inside |
+| loop | budget | BLAS/FFTW inside | Polyester inside |
 | --- | --- | --- | --- |
 | `@budgeted_threads for i in 1:32` | 1 | 1 | off |
 | `@budgeted_threads for i in 1:2` | 4 | 4 | off |

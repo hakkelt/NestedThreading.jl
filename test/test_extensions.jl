@@ -1,7 +1,7 @@
 @testitem "extensions load and register their pools" tags = [:extensions] begin
     using NestedThreading
     using FFTW
-    import NFFT, Polyester, Strided
+    import Polyester, Strided
     const NT = NestedThreading
 
     ext(name) = Base.get_extension(NestedThreading, name)
@@ -12,8 +12,6 @@
     @test :fftw in counted
     @test ext(:NestedThreadingPolyesterWeaveExt) !== nothing
     @test :polyester in guarded
-    @test ext(:NestedThreadingNFFTExt) !== nothing
-    @test :nfft in counted
     @test ext(:NestedThreadingStridedExt) !== nothing
     @test :strided in counted
 end
@@ -53,54 +51,6 @@ end
         @test Strided.get_num_threads() == Threads.nthreads()
     end
     @test Strided.get_num_threads() == original
-end
-
-@testitem "NFFT pool is all-or-nothing and round-trips" tags = [:extensions] begin
-    using NestedThreading
-    import NFFT
-    const NT = NestedThreading
-
-    # NFFT is registered as a *counted* pool rather than a guard: `_use_threads[]` has an
-    # imperative setter, so routing it through the refcounted registry keeps it safe under
-    # concurrency instead of having every scope save and restore the global itself.
-    original = NFFT._use_threads[]
-    try
-        # The setting must survive a budget scope whatever it started as, and whatever the
-        # thread count — including `capacity() == 1`, where "restricted" and "full" are the
-        # same budget and a naive `n >= capacity()` mapping flips `false` to `true` and
-        # never restores it. See the extension for why the threshold is clamped to 2.
-        for start in (true, false)
-            NFFT._use_threads[] = start
-            NT.with_threads_disabled() do
-                @test NFFT._use_threads[] == false
-            end
-            @test NFFT._use_threads[] == start
-            NT.with_threads_enabled() do
-                nothing
-            end
-            @test NFFT._use_threads[] == start
-        end
-
-        # An explicit full-threads request turns NFFT on even if it was off, which is what
-        # an operator with `threaded = true` needs. Not in a single-threaded session, where
-        # NFFT's threaded path has no workers to use.
-        NFFT._use_threads[] = false
-        NT.with_threads_enabled() do
-            @test NFFT._use_threads[] == (NT.capacity() > 1)
-        end
-        @test NFFT._use_threads[] == false
-
-        # A partial budget is still "restricted" for a pool with no partial control.
-        if NT.capacity() > 2
-            NFFT._use_threads[] = true
-            NT.with_thread_limit(2) do
-                @test NFFT._use_threads[] == false
-            end
-            @test NFFT._use_threads[] == true
-        end
-    finally
-        NFFT._use_threads[] = original
-    end
 end
 
 @testitem "quiescing Polyester never drops a concurrent @batch chunk" tags = [:extensions] begin

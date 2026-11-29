@@ -27,7 +27,7 @@ After this, BLAS stays at 1 with no scope open.
 
 ## Some libraries are all or nothing
 
-Polyester and NFFT are turned off whenever the limit is below `capacity()`, not only when it is
+Polyester is turned off whenever the limit is below `capacity()`, not only when it is
 1. A limit of 4 inside an 8-thread loop means the machine is already busy, and a nested
 Polyester loop would add threads on top.
 

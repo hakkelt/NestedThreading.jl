@@ -149,7 +149,7 @@ regime; see [`register_pool!`](@ref). [`@budgeted_batch`](@ref) uses
     `with_threads_enabled`, or a loop with a single item — sets those pools *up* to that
     value for its duration, even past a lower count the caller had configured
     (`BLAS.set_num_threads(2)`, say). The original counts are restored on exit like any
-    other scope. This is what makes `with_threads_enabled` able to turn NFFT on; if a
+    other scope. This is what makes `with_threads_enabled` able to turn on a library that is off by default; if a
     hand-tuned lower count must be preserved, do not open an unrestricted scope around it
     — or `exclude`/`only` it out of one.
 
@@ -316,8 +316,7 @@ value. Equivalent to `with_thread_limit(f, capacity(); exclude, only)`; see
 [`with_thread_limit`](@ref) for `exclude` and `only`.
 
 Calling `f()` without any scope leaves each count where it is; this scope raises the counts,
-so it turns on a library that defaults to off (it sets `NFFT._use_threads[] = true`, for
-instance). That is what a call site with an explicit `threaded = true` switch needs.
+so it turns on a library that defaults to off. That is what a call site with an explicit `threaded = true` switch needs.
 
 Any outer restriction still clamps it, so calling it inside a saturated batch loop is safe
 and does nothing. Since its limit is `capacity()`, it never calls a guard itself; a guard

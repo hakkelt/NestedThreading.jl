@@ -3,7 +3,7 @@
     # Load every weak dependency in the test environment so the checks also cover the
     # extensions.
     using FFTW
-    import NFFT, Polyester, Strided
+    import Polyester, Strided
 
     # Non-public names the package reaches on purpose; none has a public equivalent.
     ignore = (
@@ -13,8 +13,6 @@
         :get_config,
         # FFTW's and Strided's thread-count getters and setters.
         :get_num_threads, :set_num_threads,
-        # NFFT's threading switch.
-        :_use_threads,
         # ThreadingUtilities/ManualMemory internals used to park PolyesterWeave workers.
         :_sleep, :taskpointer, :_atomic_cas_cmp!, :SPIN, :TASK, :wait, :store!,
     )

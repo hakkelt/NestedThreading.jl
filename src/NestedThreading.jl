@@ -2,7 +2,7 @@
     NestedThreading
 
 Coordinate a shared CPU thread budget across independently-threaded libraries (BLAS, FFTW,
-Polyester, NFFT, …) so that an outer parallel loop does not oversubscribe the machine with
+Polyester, …) so that an outer parallel loop does not oversubscribe the machine with
 inner threading — Julia's answer to Python's `threadpoolctl`.
 
 The entry points are [`@budgeted_threads`](@ref) / [`@budgeted_batch`](@ref) for loops,
