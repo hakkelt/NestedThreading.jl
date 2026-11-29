@@ -1,6 +1,6 @@
 # NestedThreading.jl
 
-BLAS, FFTW, Polyester, NFFT and similar libraries each choose their own thread count. Called
+BLAS, FFTW, Polyester and similar libraries each choose their own thread count. Called
 from inside a `Threads.@threads` loop that already uses every thread, each worker starts its
 own inner threads, and the machine runs far more threads than it has cores. NestedThreading
 limits the inner libraries for the duration of the outer loop, the way Python's

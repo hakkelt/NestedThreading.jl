@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+### Removed
+
+The NFFT extension (`NestedThreadingNFFTExt`, pool `:nfft`). NFFT.jl 1.0 takes its thread
+count per plan (`plan_nfft(...; nthreads)`) and no longer has the global switch the extension
+set, so a caller passes the thread count to the plan instead.
+
 ## 0.2.0
 
 This release reshapes the public API around scopes that disable, enable or limit inner

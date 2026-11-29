@@ -4,7 +4,7 @@
 
 [`with_threads_disabled`](@ref) limits every library to one thread while `f()` runs;
 [`with_threads_enabled`](@ref) asks for every thread, and also turns on libraries that are
-off by default (NFFT). Both return `f()`'s value.
+off by default. Both return `f()`'s value.
 
 ```julia
 with_threads_disabled() do

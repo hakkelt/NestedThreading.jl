@@ -25,7 +25,7 @@ end
 
 ## An on/off switch
 
-Map a boolean onto a count. The NFFT extension does this:
+Map a boolean onto a count:
 
 ```julia
 _full() = max(2, NestedThreading.capacity())

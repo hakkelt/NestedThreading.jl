@@ -252,8 +252,8 @@ that scope, only to those opened afterwards.
 Prefer `get`/`set` whenever the library has an imperative setter, even a boolean one. A
 count goes through this package's refcounted snapshot/restore and is therefore safe under
 concurrency, whereas a guard that saves and restores a global itself reintroduces the very
-interleaving bug this package exists to fix. A boolean switch maps onto a count; the NFFT
-extension shows the pattern. `guard` is for APIs like Polyester's, which are
+interleaving bug this package exists to fix. A boolean switch maps onto a count (see
+"Register a library" in the documentation). `guard` is for APIs like Polyester's, which are
 reservation-based and have no imperative form.
 
 ## Guards
