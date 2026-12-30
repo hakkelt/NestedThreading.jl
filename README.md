@@ -139,6 +139,7 @@ end
 | --- | --- |
 | `@budgeted_threads [schedule] [threads=…] for …` | `Threads.@threads` with a thread budget for inner libraries and an on/off switch |
 | `@budgeted_batch [options…] [threads=…] for …` | the same for Polyester's `@batch` |
+| `@budgeted_team [options…] [threads=…] for …` | the same on ThreadTeams' worker team |
 | `@budgeted <loop-macro> for …` | budget a loop written with any other macro |
 | `with_threads_disabled(f)` | one thread for every library while `f()` runs |
 | `with_threads_enabled(f)` | every thread, within any enclosing limit |

@@ -10,6 +10,7 @@ NestedThreading
 @budgeted
 @budgeted_threads
 @budgeted_batch
+@budgeted_team
 ```
 
 ## Scopes

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.2
+
+### Added
+
+`@budgeted_team`, the counterpart of `@budgeted_threads` for the worker team of ThreadTeams.jl.
+
+### Changed
+
+`@budgeted_threads` and `@budgeted_batch` reject a loop already wrapped in OhMyThreads'
+`@tasks`, which would be parallelized twice. Use `@budgeted` to keep the loop as written.
+
+### Fixed
+
+A program that uses the package can be compiled with `juliac --trim=safe`: messages no longer
+print pool names through `repr`, which cannot be resolved statically.
+
 ## 0.2.1
 
 ### Removed
