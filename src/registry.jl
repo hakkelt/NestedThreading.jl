@@ -345,7 +345,7 @@ function register_pool!(
     scope_open = @lock REGISTRY_LOCK begin
         name in POOL_NAMES[] && throw(
             ArgumentError(
-                "NestedThreading.register_pool!: a pool named $(repr(name)) is already " *
+                "NestedThreading.register_pool!: a pool named :$(name) is already " *
                     "registered. Each library is registered once, with all its controls in " *
                     "one call; pick another name for a different library."
             )
@@ -355,7 +355,7 @@ function register_pool!(
             value = get()
             value isa Integer || throw(
                 ArgumentError(
-                    "NestedThreading.register_pool!: `get()` of pool $(repr(name)) " *
+                    "NestedThreading.register_pool!: `get()` of pool :$(name) " *
                         "returned $(repr(value)) of type $(typeof(value)); it must return " *
                         "the library's current thread count as an `Integer`."
                 )
@@ -377,12 +377,12 @@ function register_pool!(
         !isempty(ACTIVE)
     end
     scope_open && guard !== nothing &&
-        @debug "Guard of pool $(repr(name)) registered while a scope is open; it applies only to scopes opened from now on."
+        @debug "Guard of pool :$(name) registered while a scope is open; it applies only to scopes opened from now on."
     return nothing
 end
 
 function _check_controls(name::Symbol, get, set, guard, quiesce, park)
-    prefix = "NestedThreading.register_pool!: pool $(repr(name))"
+    prefix = "NestedThreading.register_pool!: pool :$(name)"
     (get === nothing) == (set === nothing) || throw(
         ArgumentError(
             "$prefix has $(get === nothing ? "`set` but no `get`" : "`get` but no `set`"); " *
@@ -502,7 +502,7 @@ function thread_pool_info(name::Symbol)
     end
     _report_hook_failures(failures)
     info === nothing &&
-        @debug "thread_pool_info: no pool named $(repr(name)) is registered."
+        @debug "thread_pool_info: no pool named :$(name) is registered."
     return info
 end
 
@@ -699,7 +699,7 @@ function _exit!(id::Int)
     # Logged after the lock is released, so that a logger never runs while it is held.
     _report_hook_failures(failures)
     for name in not_parked
-        @debug "Pool $(repr(name)) not parked after its grant closed: a hard limit between 1 and capacity() is open around it, so another task may be inside a threaded call to it."
+        @debug "Pool :$(name) not parked after its grant closed: a hard limit between 1 and capacity() is open around it, so another task may be inside a threaded call to it."
     end
     return nothing
 end
@@ -755,7 +755,7 @@ julia> with_thread_limit(2; exclude = :polyester) do
 """
 function thread_limit(name::Symbol)
     name in POOL_NAMES[] ||
-        @debug "thread_limit: no pool named $(repr(name)) is registered; reporting the limits that would apply to it."
+        @debug "thread_limit: no pool named :$(name) is registered; reporting the limits that would apply to it."
     limit = _hard_limit(name, _enclosing_limits())
     return limit == typemax(Int) ? nothing : limit
 end
@@ -838,7 +838,7 @@ end
     registered = POOL_NAMES[]
     for name in (exclude..., something(only, ())...)
         name in registered ||
-            @debug "No pool named $(repr(name)) is registered; `exclude`/`only` ignores the name until a library registers under it."
+            @debug "No pool named :$(name) is registered; `exclude`/`only` ignores the name until a library registers under it."
     end
     return nothing
 end
