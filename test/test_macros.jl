@@ -387,3 +387,147 @@ end
         @test s[] == sum(a)
     end
 end
+
+@testitem "@budgeted_team budgets, quiesces and restores" tags = [:macros] setup = [Probe] begin
+    using NestedThreading
+    import ThreadTeams
+    Probe.reset!()
+    n = NestedThreading.capacity()
+
+    evals = Ref(0)
+    mkrange(r) = (evals[] += 1; r)
+    for trip in (1, 2, 2n)
+        evals[] = 0
+        seen = zeros(Int, trip)
+        result = @budgeted_team for i in mkrange(1:trip)
+            seen[i] = Probe.VALUE[]
+        end
+        @test result === nothing
+        @test all(==(max(1, n ÷ trip)), seen)
+        @test evals[] == 1
+        @test Probe.VALUE[] == 16
+    end
+    @test Probe.quiesce_count() == 3
+
+    @budgeted_team for i in 1:0
+        error("the body of an empty loop ran")
+    end
+    @test_throws "body failed" @budgeted_team for i in 1:n
+        error("body failed")
+    end
+    @test Probe.VALUE[] == 16
+end
+
+@testitem "@budgeted_team switch, options and chains" tags = [:macros] setup = [Probe] begin
+    using NestedThreading
+    import ThreadTeams
+    Probe.reset!()
+    n = NestedThreading.capacity()
+
+    # Without a switch the static schedule gives every worker a block.
+    if n > 1
+        workers = zeros(Int, n)
+        @budgeted_team for i in 1:n
+            workers[i] = Threads.threadid()
+            t = time_ns()
+            while time_ns() - t < 5_000_000
+            end
+        end
+        @test length(unique(workers)) > 1
+    end
+
+    for flag in (true, false)
+        hits, budgets, tids = zeros(Int, 100), zeros(Int, 100), zeros(Int, 100)
+        @budgeted_team schedule = :steal threads = flag grain = 3 for i in eachindex(hits)
+            hits[i] += 1
+            budgets[i] = Probe.VALUE[]
+            tids[i] = Threads.threadid()
+        end
+        @test all(==(1), hits)
+        @test all(==(flag ? max(1, n ÷ 100) : 1), budgets)
+        flag || @test length(unique(tids)) == 1
+
+        # Macros in the chain wrap a plain `for` loop, which `@simd` insists on.
+        out = zeros(Int, 100)
+        @budgeted_team threads = flag @inbounds @simd for i in eachindex(out)
+            out[i] = 2i
+        end
+        @test out == 2:2:200
+    end
+    @test Probe.VALUE[] == 16
+
+    # Nested in a `Threads.@threads` loop, the team is not used and the loop still completes.
+    totals = zeros(Int, 2n)
+    @budgeted_threads for j in eachindex(totals)
+        out = zeros(Int, 50)
+        @budgeted_team for i in eachindex(out)
+            out[i] = i
+        end
+        totals[j] = sum(out)
+    end
+    @test all(==(1275), totals)
+end
+
+@testitem "@budgeted_team over generic ranges" tags = [:macros] begin
+    using NestedThreading, OffsetArrays
+    import ThreadTeams
+
+    x = collect(1.0:60.0)
+    @testset "$name" for (name, a) in (
+            ("offset", OffsetArray(x, -3)), ("view", view(x, 2:59)),
+            ("offset matrix", OffsetArray(reshape(x, 6, 10), -2, 4)),
+            ("permuted matrix", PermutedDimsArray(reshape(x, 6, 10), (2, 1))),
+        )
+        for indices in (eachindex(a), CartesianIndices(a))
+            hits = fill!(similar(a, Int), 0)
+            @budgeted_team for i in indices
+                hits[i] += 1
+            end
+            @test all(==(1), hits)
+        end
+        s = Threads.Atomic{Float64}(0.0)
+        @budgeted_team for v in a
+            Threads.atomic_add!(s, v)
+        end
+        @test s[] == sum(a)
+    end
+    steps = Threads.Atomic{Int}(0)
+    @budgeted_team for i in 10:-3:1
+        Threads.atomic_add!(steps, i)
+    end
+    @test steps[] == 10 + 7 + 4 + 1
+
+    @test_throws "needs an `AbstractArray`" @budgeted_team for i in (k for k in 1:3)
+    end
+end
+
+@testitem "@budgeted_team rejects malformed input" tags = [:macros] begin
+    using NestedThreading
+
+    expand(str) = macroexpand(@__MODULE__, Meta.parse(str); recursive = false)
+
+    @test_throws "are keywords, such as" expand("@budgeted_team :steal for i in 1:2; end")
+    @test_throws "emits `ThreadTeams.foreach_range` itself" expand(
+        "@budgeted_team Threads.@threads for i in 1:2; end"
+    )
+    @test_throws "already wrapped in `@tasks`" expand(
+        "@budgeted_threads OhMyThreads.@tasks for i in 1:2; end"
+    )
+    @test_throws "only a single `for x in range`" expand(
+        "@budgeted_team for i in 1:2, j in 1:2; end"
+    )
+end
+
+@testitem "@budgeted hands back the value of the loop" tags = [:macros] setup = [Probe] begin
+    using NestedThreading
+    import OhMyThreads
+    Probe.reset!()
+
+    total = @budgeted OhMyThreads.@tasks for i in 1:10
+        @set reducer = +
+        i
+    end
+    @test total == 55
+    @test Probe.quiesce_count() == 1
+    @test Probe.VALUE[] == 16
+end

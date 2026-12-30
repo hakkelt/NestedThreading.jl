@@ -17,7 +17,8 @@
     @test Set(filter(n -> Base.isexported(NestedThreading, n), names(NestedThreading))) == Set(
         [
             :NestedThreading, Symbol("@budgeted"), Symbol("@budgeted_threads"),
-            Symbol("@budgeted_batch"), :with_threads_disabled, :with_threads_enabled,
+            Symbol("@budgeted_batch"), Symbol("@budgeted_team"),
+            :with_threads_disabled, :with_threads_enabled,
             :with_thread_limit, :with_thread_default, :with_thread_grant, :thread_pool_info,
         ]
     )

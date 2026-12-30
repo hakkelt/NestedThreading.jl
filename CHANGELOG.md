@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+`@budgeted_team`, the counterpart of `@budgeted_threads` for the worker team of ThreadTeams.jl.
+
+### Changed
+
+`@budgeted_threads` and `@budgeted_batch` reject a loop already wrapped in OhMyThreads'
+`@tasks`, which would be parallelized twice. Use `@budgeted` to keep the loop as written.
+
 ## 0.2.1
 
 ### Removed

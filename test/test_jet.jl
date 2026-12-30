@@ -50,7 +50,7 @@ end
 
 @testitem "JET: macro expansions" tags = [:jet] begin
     using NestedThreading, JET
-    import Polyester
+    import Polyester, ThreadTeams
 
     function budgeted_loop(out)
         @budgeted_threads for i in eachindex(out)
@@ -71,7 +71,16 @@ end
         return out
     end
 
+    function team_loop(out)
+        @budgeted_team for i in eachindex(out)
+            out[i] = i
+        end
+        return out
+    end
+
     @test_call budgeted_loop(zeros(Int, 4))
+    @test_call target_modules = (NestedThreading,) team_loop(zeros(Int, 4))
+    @test team_loop(zeros(Int, 4)) == 1:4
     @test_call sequential_loop(zeros(Int, 4))
     @test_call batched_loop(zeros(Int, 4))
     @test budgeted_loop(zeros(Int, 4)) == 1:4

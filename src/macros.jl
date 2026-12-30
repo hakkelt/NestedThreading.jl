@@ -65,17 +65,18 @@ function _auto_exclude(chain)
     return ()
 end
 
-# Loop macros that pick a parallel execution strategy themselves. `@budgeted_threads` and
-# `@budgeted_batch` emit one of these, so finding another in the chain means the loop would
-# be parallelized twice — `@budgeted_threads Polyester.@batch for ...` expands to
-# `Polyester.@batch Threads.@threads for ...`, which is not what anyone means. `@budgeted`
-# exists precisely for a construct the caller has already chosen, so the fix is to use it.
+# Loop macros that pick a parallel execution strategy themselves. `@budgeted_threads`,
+# `@budgeted_batch` and `@budgeted_team` emit a parallel loop of their own, so finding one of
+# these in the chain means the loop would be parallelized twice — `@budgeted_threads
+# Polyester.@batch for ...` expands to `Polyester.@batch Threads.@threads for ...`, which is
+# not what anyone means. `@budgeted` exists precisely for a construct the caller has already
+# chosen, so the fix is to use it.
 #
 # Deliberately not listed: `@turbo`, `@simd`, `@inbounds` and friends, which change how a
 # single worker runs the body rather than how the iterations are distributed, and compose
 # fine with an emitted parallel loop.
 const _PARALLEL_MACROS =
-    map(Symbol, ("@threads", "@batch", "@distributed", "@floop", "@tturbo"))
+    map(Symbol, ("@threads", "@batch", "@tasks", "@distributed", "@floop", "@tturbo"))
 
 function _reject_parallel_chain(chain, macroname, emitted)
     for (call, _) in chain
@@ -114,15 +115,22 @@ function _budgeted_expr(loop::Expr, chain, exclude::Tuple, mkparallel = identity
     end
 end
 
-function _switched_expr(cond, loop::Expr, chain, mkparallel, exclude::Tuple)
+# `mkparallel` turns the `for` loop into the parallel one, and `chain` is rebuilt around the
+# result; with `wrap_parallel = false`, `mkparallel` has placed the chain itself.
+function _switched_expr(
+        cond, loop::Expr, chain, mkparallel, exclude::Tuple; wrap_parallel::Bool = true
+    )
     var, range, body = _split_for(loop)
     rangevar, budgetvar = gensym("range"), gensym("budget")
     sequential = _rewrap(chain, Expr(:for, Expr(:(=), var, rangevar), body))
-    parallel = _rewrap(chain, mkparallel(Expr(:for, Expr(:(=), var, rangevar), body)))
+    parallel_chain = wrap_parallel ? chain : ()
+    parallel = _rewrap(parallel_chain, mkparallel(Expr(:for, Expr(:(=), var, rangevar), body)))
     # `threads` omitted (or a literal `true`) is the common case; emit only the parallel
     # branch so the body is not lowered twice.
     if cond === true
-        return _budgeted_expr(Expr(:for, Expr(:(=), var, range), body), chain, exclude, mkparallel)
+        return _budgeted_expr(
+            Expr(:for, Expr(:(=), var, range), body), parallel_chain, exclude, mkparallel
+        )
     end
     quiesce = _quiesce_expr(exclude)
     return quote
@@ -188,16 +196,17 @@ Accepts any chain of macros ending in a single `for x in range` loop, so
 `@batch minbatch=64 for` all work. The range expression is hoisted into a temporary and
 evaluated exactly once. A chain containing `@batch` automatically excludes the `:polyester`
 pool, since there the loop being budgeted is itself the Polyester consumer. The expression
-evaluates to `nothing`.
+evaluates to whatever the wrapped loop does: `nothing` for most loop macros, the result for an
+`OhMyThreads.@tasks` loop that reduces or collects.
 
-See also [`@budgeted_threads`](@ref), [`@budgeted_batch`](@ref).
+See also [`@budgeted_threads`](@ref), [`@budgeted_batch`](@ref), [`@budgeted_team`](@ref).
 """
 macro budgeted(ex)
     chain, loop = _peel_macros(ex)
     isempty(chain) && error(
         "NestedThreading: `@budgeted` expects a parallel loop construct " *
-            "(e.g. `@budgeted Threads.@threads for ...`); use `@budgeted_threads` or " *
-            "`@budgeted_batch` for a bare `for` loop."
+            "(e.g. `@budgeted Threads.@threads for ...`); use `@budgeted_threads`, " *
+            "`@budgeted_batch` or `@budgeted_team` for a bare `for` loop."
     )
     return esc(_budgeted_expr(loop, chain, _auto_exclude(chain)))
 end
@@ -322,4 +331,91 @@ macro budgeted_batch(args...)
         body,
     )
     return esc(_switched_expr(cond, loop, chain, mk, (:polyester,)))
+end
+
+# The part of `range` a ThreadTeams worker runs: elements `lo` to `hi`, counted from 1
+# whatever the axes of `range`.
+@inline function _team_block(range::AbstractArray, lo::Int, hi::Int)
+    offset = firstindex(range) - 1
+    return view(range, (offset + lo):(offset + hi))
+end
+
+_team_length(range::AbstractArray) = length(range)
+_team_length(range) = throw(
+    ArgumentError(
+        "NestedThreading: `@budgeted_team` splits its range into blocks, so it needs an " *
+            "`AbstractArray` such as `1:n` or `eachindex(x)`, got a `$(typeof(range))`. " *
+            "`collect` it first, or use `@budgeted_threads`."
+    )
+)
+
+"""
+    @budgeted_team [options...] [threads = <bool>] for x in range ... end
+
+A loop over `range` on the persistent worker team of ThreadTeams, with an automatic inner
+thread budget and the same `threads =` switch as [`@budgeted_threads`](@ref).
+
+The loop runs through `ThreadTeams.foreach_range`, which gives each worker one contiguous
+block of `range`. Every other argument before the loop is passed to it as a keyword, so its
+options combine with the switch: `@budgeted_team schedule = :steal threads = flag for ...`.
+Its own `threads` keyword, the number of participants, cannot be set, since here `threads` is
+the switch. The sequential `threads = false` loop ignores the options.
+
+`range` must be an `AbstractArray`, such as `1:n` or `eachindex(x)`. The calling module must
+have `ThreadTeams` available (`import ThreadTeams`), since the expansion emits
+`ThreadTeams.foreach_range`.
+
+Body-level macros such as `@inbounds` and `@simd` apply to the loop over each block. As with
+[`@budgeted_threads`](@ref), a chain that already parallelizes the loop is rejected at
+expansion. The expression evaluates to `nothing`.
+
+ThreadTeams runs the loop serially on the calling task when its team is busy, and inside a
+`Threads.@threads` loop. The inner budget is still computed from the length of `range` then.
+
+```jldoctest
+julia> import ThreadTeams
+
+julia> squares = zeros(Int, 4);
+
+julia> parallel = true;
+
+julia> @budgeted_team schedule = :steal threads = parallel for i in 1:4
+           squares[i] = i^2
+       end
+
+julia> squares
+4-element Vector{Int64}:
+  1
+  4
+  9
+ 16
+```
+"""
+macro budgeted_team(args...)
+    cond, options, ex = _parse_switched(args, "@budgeted_team")
+    keywords = map(options) do option
+        option isa Expr && option.head === :(=) || error(
+            "NestedThreading: `@budgeted_team` got the option `$option`, but the options of " *
+                "`ThreadTeams.foreach_range` are keywords, such as `schedule = :steal`."
+        )
+        Expr(:kw, option.args...)
+    end
+    chain, loop = _peel_macros(ex)
+    _reject_parallel_chain(chain, "@budgeted_team", "ThreadTeams.foreach_range")
+    mk = function (loop)
+        var, range, body = _split_for(loop)
+        lo, hi = gensym("lo"), gensym("hi")
+        block = :($(GlobalRef(NestedThreading, :_team_block))($range, $lo, $hi))
+        # The chain goes around the loop over a block: `@simd` needs a bare `for`, and
+        # `@inbounds` does not reach into the function the workers call.
+        serial = _rewrap(chain, Expr(:for, Expr(:(=), var, block), body))
+        return Expr(
+            :call,
+            Expr(:., :ThreadTeams, QuoteNode(:foreach_range)),
+            Expr(:parameters, keywords...),
+            Expr(:->, Expr(:tuple, lo, hi), Expr(:block, __source__, serial)),
+            :($(GlobalRef(NestedThreading, :_team_length))($range)),
+        )
+    end
+    return esc(_switched_expr(cond, loop, chain, mk, (); wrap_parallel = false))
 end

@@ -37,6 +37,24 @@ import Polyester
 end
 ```
 
+## ThreadTeams
+
+[`@budgeted_team`](@ref) runs the loop on the worker team of ThreadTeams and passes the
+options of `ThreadTeams.foreach_range` through. The calling module needs `import ThreadTeams`.
+
+```julia
+import ThreadTeams
+
+@budgeted_team schedule = :steal threads = parallel for i in eachindex(xs)
+    process!(xs[i])
+end
+```
+
+Opening the budget scope costs about 9 µs per loop (AMD EPYC 7352, 8 Julia threads, Julia
+1.13.4, with BLAS and Polyester registered), more than ThreadTeams needs to start a loop. For
+many short loops in a row, open one [`with_thread_limit`](@ref) around all of them and call
+`ThreadTeams.foreach_range` inside it.
+
 ## Any other loop macro
 
 [`@budgeted`](@ref) wraps a loop construct and emits it unchanged:
@@ -44,6 +62,15 @@ end
 ```julia
 @budgeted Threads.@threads :static for i in 1:n
     process!(i)
+end
+```
+
+The value of the loop is passed on, so an OhMyThreads reduction works too:
+
+```julia
+total = @budgeted OhMyThreads.@tasks for x in xs
+    @set reducer = +
+    process(x)
 end
 ```
 

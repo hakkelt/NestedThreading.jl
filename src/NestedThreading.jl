@@ -5,7 +5,8 @@ Coordinate a shared CPU thread budget across independently-threaded libraries (B
 Polyester, …) so that an outer parallel loop does not oversubscribe the machine with
 inner threading — Julia's answer to Python's `threadpoolctl`.
 
-The entry points are [`@budgeted_threads`](@ref) / [`@budgeted_batch`](@ref) for loops,
+The entry points are [`@budgeted_threads`](@ref) / [`@budgeted_batch`](@ref) /
+[`@budgeted_team`](@ref) for loops,
 [`@budgeted`](@ref) for a loop construct you want to keep exactly as written, and
 [`with_threads_disabled`](@ref) / [`with_threads_enabled`](@ref) for call sites that are not
 loops. Libraries register themselves through package extensions; see
@@ -23,7 +24,7 @@ using Base.Threads: threadpoolsize
 using Libdl: Libdl
 using LinearAlgebra: BLAS
 
-export @budgeted, @budgeted_threads, @budgeted_batch,
+export @budgeted, @budgeted_threads, @budgeted_batch, @budgeted_team,
     with_threads_disabled, with_threads_enabled, with_thread_limit,
     with_thread_default, with_thread_grant, thread_pool_info
 
