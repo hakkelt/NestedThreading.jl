@@ -149,7 +149,8 @@ end
 | `thread_pool_info([name])` | registered libraries and their thread counts |
 
 Public, not exported: `register_pool!`, `quiesce_foreign_pools`, `reset_thread_counts!`,
-`thread_limit`, `capacity`. Every scope takes `only` and `exclude` to choose which libraries
+`thread_limit`, `capacity`, and for precompile workloads `planned_nthreads` and
+`with_planned_nthreads`. Every scope takes `only` and `exclude` to choose which libraries
 it restricts.
 
 ## Supported libraries
@@ -169,7 +170,7 @@ julia --project=test test/runtests.jl :macros      # one tag
 julia --project=test test/runtests.jl :benchmark   # timing comparisons
 ```
 
-Tags: `:registry`, `:macros`, `:extensions`, `:jet`, `:aqua`, `:benchmark`. Also run with
+Tags: `:registry`, `:macros`, `:extensions`, `:precompile`, `:jet`, `:aqua`, `:benchmark`. Also run with
 `julia -t 1`: `capacity() == 1` is a separate code path.
 
 ## License

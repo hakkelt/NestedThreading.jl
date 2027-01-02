@@ -189,6 +189,58 @@ in one place.
 """
 capacity() = threadpoolsize()
 
+# The thread count of an open `with_planned_nthreads` scope, 0 without one. Set only while a
+# package is precompiled, in a process of its own, so a package image never contains another value
+# than 0.
+const PLANNED_NTHREADS = Ref(0)
+
+"""
+    planned_nthreads() -> Int
+
+Return the number of threads that code should plan its work for: `Threads.nthreads()`, or the
+count of an enclosing [`with_planned_nthreads`](@ref) while a package is precompiled.
+
+Use it instead of `Threads.nthreads()` wherever the count decides between serial and threaded
+code or how work is divided, so that a precompile workload can reach the threaded code.
+"""
+function planned_nthreads()
+    planned = PLANNED_NTHREADS[]
+    return planned > 0 ? planned : nthreads()
+end
+
+"""
+    with_planned_nthreads(f, n::Integer)
+
+Run `f()` with [`planned_nthreads`](@ref) returning `n`, and return its value. Only for the
+workload of a package that is being precompiled; anywhere else it throws an `ErrorException`.
+
+Julia precompiles packages with one thread, so a workload alone never compiles code that runs
+only with several. This scope compiles it. No threads are added: a loop divided among `n` tasks
+runs them one after the other.
+
+```julia
+PrecompileTools.@compile_workload begin
+    workload()
+    NestedThreading.with_planned_nthreads(workload, 4)
+end
+```
+
+Run the workload without the scope as well, or sessions with one thread have to compile the serial
+code. [`capacity`](@ref) and the limits of the scopes and loop macros do not change.
+"""
+function with_planned_nthreads(f::F, n::Integer) where {F}
+    n >= 1 || throw(ArgumentError("the number of planned threads must be positive, got $n"))
+    ccall(:jl_generating_output, Cint, ()) == 1 ||
+        error("with_planned_nthreads is only for the workload of a package that is being precompiled")
+    previous = PLANNED_NTHREADS[]
+    PLANNED_NTHREADS[] = Int(n)
+    try
+        return f()
+    finally
+        PLANNED_NTHREADS[] = previous
+    end
+end
+
 # --- registration ---------------------------------------------------------------------
 
 """
