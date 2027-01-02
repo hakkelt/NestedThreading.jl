@@ -33,6 +33,13 @@ thread_pool_info
 NestedThreading.capacity
 ```
 
+## Precompilation
+
+```@docs
+NestedThreading.planned_nthreads
+NestedThreading.with_planned_nthreads
+```
+
 ## Releasing Julia's threads
 
 ```@docs

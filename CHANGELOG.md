@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3
+
+### Added
+
+`NestedThreading.planned_nthreads` and `NestedThreading.with_planned_nthreads`, with which a
+precompile workload reaches code that runs only with several threads. Both are public but not
+exported.
+
 ## 0.2.2
 
 ### Added

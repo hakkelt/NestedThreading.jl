@@ -3,7 +3,7 @@
     if VERSION >= v"1.11"
         for name in (
                 :register_pool!, :capacity, :thread_limit, :quiesce_foreign_pools,
-                :reset_thread_counts!,
+                :reset_thread_counts!, :planned_nthreads, :with_planned_nthreads,
             )
             @test Base.ispublic(NestedThreading, name)
         end

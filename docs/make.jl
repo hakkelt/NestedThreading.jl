@@ -19,6 +19,7 @@ makedocs(;
             "guides/loops.md",
             "guides/scopes.md",
             "guides/extending.md",
+            "guides/precompile.md",
         ],
         "Design" => "design.md",
         "Reference" => ["rules.md", "libraries.md", "api.md"],

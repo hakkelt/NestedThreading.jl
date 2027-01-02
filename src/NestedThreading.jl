@@ -20,7 +20,7 @@ measurement in [`register_pool!`](@ref). The loop macros here handle that for th
 """
 module NestedThreading
 
-using Base.Threads: threadpoolsize
+using Base.Threads: nthreads, threadpoolsize
 using Libdl: Libdl
 using LinearAlgebra: BLAS
 
@@ -33,7 +33,7 @@ export @budgeted, @budgeted_threads, @budgeted_batch, @budgeted_team,
         Expr(
             :public,
             :register_pool!, :capacity, :thread_limit, :quiesce_foreign_pools,
-            :reset_thread_counts!,
+            :reset_thread_counts!, :planned_nthreads, :with_planned_nthreads,
         )
     )
 end
