@@ -39,6 +39,12 @@ Outside of precompilation `planned_nthreads()` is `Threads.nthreads()`, and
 !!! note "Sizes still count"
     The workload must also pass the size thresholds of the threaded code, here `2^16` elements.
 
+!!! warning "Do not let Julia infer the workload as a whole"
+    Julia skips calls with unknown argument types in top-level code, but not in a function such as
+    `workload`. Where the types of its variables cannot be inferred, it compiles the calls for
+    abstract types too, which can make the package image several times larger and very slow to
+    load. Call the functions of the workload with `Base.invokelatest` if that happens.
+
 !!! warning "Keep the count out of constants"
     A count stored in a `const`, or used by a `@generated` function or a macro, is stored in the
     package image. Call `planned_nthreads()` when the code runs.
